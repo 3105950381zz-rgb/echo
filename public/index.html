@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Echo — 和你想念的人聊聊</title>
+<style>
+/* ===== Reset & Base ===== */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --primary:#6c5ce7; --primary-light:#a29bfe; --primary-bg:#f3f0ff;
+  --bg:#faf9f8; --card:#fff; --text:#1a1a2e; --text2:#666; --text3:#999;
+  --border:#e8e5ee; --radius:12px; --radius-sm:8px;
+  --shadow:0 2px 12px rgba(0,0,0,.06);
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+}
+html,body{height:100%;overflow:hidden}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--bg); color:var(--text);
+  -webkit-font-smoothing:antialiased;
+}
+input,textarea,button,select{font-family:inherit;font-size:inherit}
+
+/* ===== Page transitions ===== */
+.page{display:none;height:100%;flex-direction:column}
+.page.active{display:flex}
+
+/* ===== Landing ===== */
+#landing{align-items:center;justify-content:center;padding:24px;text-align:center}
+.landing-inner{max-width:400px;width:100%}
+.landing-logo{font-size:42px;font-weight:800;letter-spacing:-1px;margin-bottom:4px}
+.landing-sub{color:var(--text2);font-size:15px;margin-bottom:40px;line-height:1.5}
+.landing-card{
+  background:var(--card);border-radius:16px;padding:20px;
+  box-shadow:var(--shadow);margin-bottom:12px;cursor:pointer;
+  transition:transform .15s,box-shadow .15s;text-align:left;
+  display:flex;align-items:center;gap:16px;
+  -webkit-tap-highlight-color:transparent;
+  border:1.5px solid transparent;
+}
+.landing-card:active{transform:scale(.98)}
+.landing-card:hover{border-color:var(--primary-light)}
+.landing-card .icon{
+  width:48px;height:48px;border-radius:12px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:22px;flex-shrink:0;
+}
+.landing-card .icon.upload{background:#fff0f0}
+.landing-card .icon.write{background:var(--primary-bg)}
+.landing-card .info h3{font-size:16px;margin-bottom:2px}
+.landing-card .info p{font-size:13px;color:var(--text2);line-height:1.4}
+.config-bar{
+  margin-top:24px;display:flex;align-items:center;justify-content:center;gap:6px;
+  font-size:13px;color:var(--text3);cursor:pointer
+}
+.config-bar:hover{color:var(--primary)}
+
+/* ===== Screenshot Page ===== */
+.page-header{
+  display:flex;align-items:center;gap:12px;padding:14px 16px;
+  background:var(--card);border-bottom:1px solid var(--border);
+  position:sticky;top:0;z-index:10;min-height:56px;
+}
+.page-header .back{
+  width:36px;height:36px;border-radius:50%;border:none;background:var(--bg);
+  font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;color:var(--text);
+}
+.page-header .back:active{background:var(--border)}
+.page-header h2{font-size:17px;font-weight:600;flex:1}
+.page-scroll{flex:1;overflow-y:auto;padding:16px;-webkit-overflow-scrolling:touch}
+
+.upload-zone{
+  border:2px dashed var(--border);border-radius:var(--radius);
+  padding:40px 20px;text-align:center;cursor:pointer;
+  transition:all .2s;background:var(--card);margin-bottom:16px;
+}
+.upload-zone:active,.upload-zone.dragover{border-color:var(--primary);background:var(--primary-bg)}
+.upload-zone .icon{font-size:36px;margin-bottom:8px}
+.upload-zone .label{font-size:14px;color:var(--text2);margin-bottom:4px}
+.upload-zone .hint{font-size:12px;color:var(--text3)}
+input[type=file]{display:none}
+
+.preview-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+.preview-grid .thumb{
+  aspect-ratio:3/4;border-radius:var(--radius-sm);overflow:hidden;
+  background:var(--border);position:relative;
+}
+.preview-grid .thumb img{width:100%;height:100%;object-fit:cover}
+.preview-grid .thumb .del{
+  position:absolute;top:4px;right:4px;width:24px;height:24px;
+  border-radius:50%;border:none;background:rgba(0,0,0,.5);color:#fff;
+  font-size:14px;display:flex;align-items:center;justify-content:center;cursor:pointer;
+}
+
+.loading-card{
+  background:var(--card);border-radius:var(--radius);padding:24px;
+  text-align:center;box-shadow:var(--shadow);display:none;
+}
+.loading-card .spinner{
+  width:40px;height:40px;border:3px solid var(--border);
+  border-top-color:var(--primary);border-radius:50%;
+  animation:spin .8s linear infinite;margin:0 auto 12px;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-card .status{font-size:14px;color:var(--text2);margin-bottom:4px}
+.loading-card .sub-status{font-size:12px;color:var(--text3)}
+
+.analysis-result{display:none}
+.analysis-result .field{margin-bottom:16px}
+.analysis-result .field label{display:block;font-size:13px;font-weight:600;margin-bottom:4px;color:var(--text2)}
+.analysis-result .field textarea{
+  width:100%;padding:10px 12px;border:1.5px solid var(--border);
+  border-radius:var(--radius-sm);font-size:14px;resize:vertical;
+  min-height:60px;line-height:1.5;background:var(--card);
+}
+.analysis-result .field textarea:focus{outline:none;border-color:var(--primary)}
+
+/* ===== Form Page ===== */
+.form-page .field{margin-bottom:18px}
+.form-page .field label{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+.form-page .field label .hint{font-weight:400;color:var(--text3);font-size:13px}
+.form-page .field input,.form-page .field textarea,.form-page .field select{
+  width:100%;padding:12px 14px;border:1.5px solid var(--border);
+  border-radius:var(--radius-sm);font-size:15px;background:var(--card);
+  transition:border-color .2s;
+}
+.form-page .field input:focus,.form-page .field textarea:focus{outline:none;border-color:var(--primary)}
+.form-page .field textarea{min-height:80px;resize:vertical;line-height:1.5}
+.form-page .row-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+/* ===== Buttons ===== */
+.btn-primary{
+  width:100%;padding:14px;border:none;border-radius:var(--radius);
+  background:var(--primary);color:#fff;font-size:16px;font-weight:600;
+  cursor:pointer;transition:all .15s;-webkit-tap-highlight-color:transparent;
+}
+.btn-primary:active{transform:scale(.98);background:#5a4bcf}
+.btn-primary:disabled{background:#ccc;cursor:not-allowed;transform:none}
+.btn-primary.small{padding:10px;font-size:14px;border-radius:var(--radius-sm)}
+
+.btn-outline{
+  width:100%;padding:12px;border:1.5px solid var(--border);border-radius:var(--radius);
+  background:var(--card);color:var(--text);font-size:15px;cursor:pointer;transition:all .15s;
+}
+.btn-outline:active{background:var(--bg)}
+
+/* ===== Chat Page ===== */
+#chat{height:100%}
+.chat-header{
+  display:flex;align-items:center;gap:10px;padding:10px 12px;
+  background:var(--card);border-bottom:1px solid var(--border);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+.chat-header .back{font-size:20px;padding:4px 8px;background:none;border:none;cursor:pointer;color:var(--text)}
+.chat-header .avatar{
+  width:38px;height:38px;border-radius:50%;
+  background:linear-gradient(135deg,var(--primary),var(--primary-light));
+  display:flex;align-items:center;justify-content:center;
+  color:#fff;font-size:17px;font-weight:700;flex-shrink:0;
+}
+.chat-header .info{flex:1;min-width:0}
+.chat-header .info .name{font-weight:600;font-size:15px}
+.chat-header .info .status{font-size:12px;color:var(--text3)}
+.chat-header .mem-btn{
+  width:36px;height:36px;border-radius:50%;border:none;
+  background:var(--bg);font-size:16px;cursor:pointer;position:relative;
+}
+.chat-header .mem-btn.has-mem::after{
+  content:'';position:absolute;top:6px;right:6px;
+  width:8px;height:8px;border-radius:50%;background:#ff6b6b;
+}
+
+/* Messages */
+#messages{
+  flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:14px;
+  -webkit-overflow-scrolling:touch;background:var(--bg);
+}
+.msg{
+  max-width:85%;padding:11px 15px;border-radius:16px;font-size:15px;
+  line-height:1.55;word-break:break-word;animation:fadeIn .3s ease;
+}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.msg.bot{
+  align-self:flex-start;background:var(--card);
+  border:1px solid var(--border);border-bottom-left-radius:4px;color:var(--text);
+}
+.msg.user{
+  align-self:flex-end;background:var(--primary);color:#fff;
+  border-bottom-right-radius:4px;
+}
+.msg.system{
+  align-self:center;background:transparent;color:var(--text3);
+  font-size:12px;padding:4px 0;
+}
+.typing-dots{display:inline-flex;gap:4px}
+.typing-dots span{
+  width:7px;height:7px;background:#ccc;border-radius:50%;
+  animation:typing 1.4s infinite;
+}
+.typing-dots span:nth-child(2){animation-delay:.2s}
+.typing-dots span:nth-child(3){animation-delay:.4s}
+@keyframes typing{0%,60%,100%{opacity:.3}30%{opacity:1}}
+
+/* Input area */
+#input-area{
+  display:flex;gap:8px;padding:10px 12px;
+  background:var(--card);border-top:1px solid var(--border);
+  padding-bottom:calc(10px + var(--safe-bottom));
+}
+#input-area input{
+  flex:1;padding:11px 16px;border:1.5px solid var(--border);
+  border-radius:24px;font-size:15px;outline:none;background:var(--bg);
+}
+#input-area input:focus{border-color:var(--primary)}
+#input-area button{
+  width:42px;height:42px;border-radius:50%;border:none;
+  background:var(--primary);color:#fff;font-size:17px;
+  cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;
+}
+#input-area button:disabled{background:#ccc}
+
+/* ===== Memory Panel ===== */
+.mem-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:50;
+  display:none;animation:fadeIn .2s ease;
+}
+.mem-panel{
+  position:fixed;top:0;right:-320px;width:300px;max-width:80vw;
+  height:100%;background:var(--card);z-index:51;
+  transition:right .3s ease;box-shadow:-4px 0 20px rgba(0,0,0,.08);
+  display:flex;flex-direction:column;
+}
+.mem-panel.open{right:0}
+.mem-panel .header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:16px;border-bottom:1px solid var(--border);
+}
+.mem-panel .header h3{font-size:16px}
+.mem-panel .header .close{font-size:20px;cursor:pointer;padding:4px;background:none;border:none;color:var(--text2)}
+.mem-panel .body{flex:1;overflow-y:auto;padding:16px;-webkit-overflow-scrolling:touch}
+.mem-item{
+  padding:10px 12px;background:var(--bg);border-radius:var(--radius-sm);
+  margin-bottom:8px;font-size:13px;line-height:1.4;border-left:3px solid var(--primary-light);
+}
+.mem-empty{color:var(--text3);font-size:14px;text-align:center;margin-top:40px}
+
+/* ===== Toast ===== */
+.toast{
+  position:fixed;bottom:80px;left:50%;transform:translateX(-50%) translateY(20px);
+  background:rgba(51,51,51,.92);color:#fff;padding:10px 20px;
+  border-radius:10px;font-size:14px;opacity:0;transition:all .3s;
+  pointer-events:none;z-index:100;max-width:90%;text-align:center;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ===== API Key Modal ===== */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:200;
+  display:none;align-items:center;justify-content:center;padding:20px;
+}
+.modal-box{
+  background:var(--card);border-radius:16px;padding:28px;width:100%;max-width:380px;
+}
+.modal-box h3{font-size:18px;margin-bottom:8px}
+.modal-box p{font-size:14px;color:var(--text2);margin-bottom:16px;line-height:1.5}
+.modal-box input{
+  width:100%;padding:12px 14px;border:1.5px solid var(--border);
+  border-radius:var(--radius-sm);font-size:15px;margin-bottom:12px;
+}
+.modal-box input:focus{outline:none;border-color:var(--primary)}
+.modal-box .btn-row{display:flex;gap:8px}
+.modal-box .btn-row .btn-primary{flex:1}
+.modal-box .btn-row .btn-cancel{
+  padding:14px 20px;border:1.5px solid var(--border);border-radius:var(--radius);
+  background:var(--card);color:var(--text2);cursor:pointer;font-size:14px;
+}
+
+/* ===== Scrollbar ===== */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#ddd;border-radius:4px}
+
+/* ===== Responsive ===== */
+@media(min-width:768px){
+  .landing-card{cursor:pointer}
+  #messages{padding:24px 40px}
+  .msg{max-width:65%}
+}
+</style>
+</head>
+<body>
+
+<!-- ===== Toast ===== -->
+<div class="toast" id="toast"></div>
+
+<!-- ===== API Key Modal ===== -->
+<div class="modal-overlay" id="key-modal">
+  <div class="modal-box">
+    <h3>配置 API Key</h3>
+    <p>在 <a href="https://platform.deepseek.com" target="_blank" style="color:var(--primary)">platform.deepseek.com</a> 注册获取 Key，新用户送 500 万 token，完全够用。</p>
+    <input id="f-apikey" type="password" placeholder="sk-..." autocomplete="off">
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="hideKeyModal()">取消</button>
+      <button class="btn-primary" onclick="saveKey()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== LANDING ===== -->
+<div class="page active" id="landing">
+  <div class="landing-inner">
+    <div class="landing-logo">Echo</div>
+    <div class="landing-sub">创造一个你想念的人，<br>和 TA 说说话。</div>
+
+    <div class="landing-card" onclick="goUpload()">
+      <div class="icon upload">📷</div>
+      <div class="info">
+        <h3>上传聊天记录</h3>
+        <p>上传截图，AI 自动分析 TA 的性格和说话风格，一键生成角色</p>
+      </div>
+    </div>
+
+    <div class="landing-card" onclick="goForm()">
+      <div class="icon write">✍️</div>
+      <div class="info">
+        <h3>手动创造角色</h3>
+        <p>自己填写 TA 的性格、说话风格、你们的故事</p>
+      </div>
+    </div>
+
+    <div class="config-bar" onclick="showKeyModal()">
+      ⚙️ API Key 配置
+    </div>
+  </div>
+</div>
+
+<!-- ===== UPLOAD SCREENSHOT ===== -->
+<div class="page" id="upload-page">
+  <div class="page-header">
+    <button class="back" onclick="goLanding()">←</button>
+    <h2>上传聊天记录</h2>
+  </div>
+  <div class="page-scroll">
+    <div class="upload-zone" id="upload-zone" onclick="document.getElementById('file-input').click()">
+      <div class="icon">📤</div>
+      <div class="label">点击上传聊天截图</div>
+      <div class="hint">支持 JPG / PNG / WebP，最多 9 张</div>
+    </div>
+    <input type="file" id="file-input" accept="image/*" multiple onchange="handleFiles(this.files)">
+
+    <div class="preview-grid" id="preview-grid"></div>
+
+    <button class="btn-primary" id="btn-analyze" onclick="analyzeScreenshots()" disabled>
+      开始分析
+    </button>
+
+    <!-- Loading -->
+    <div class="loading-card" id="analyze-loading">
+      <div class="spinner"></div>
+      <div class="status" id="analyze-status">正在识别截图中的文字...</div>
+      <div class="sub-status" id="analyze-sub">第 1/3 步：OCR 文字识别</div>
+    </div>
+
+    <!-- Result -->
+    <div class="analysis-result" id="analysis-result">
+      <h3 style="font-size:16px;margin-bottom:12px">AI 分析结果</h3>
+      <p style="font-size:13px;color:var(--text3);margin-bottom:16px">检查以下信息，可以手动调整</p>
+
+      <div class="field">
+        <label>名字</label>
+        <input id="ar-name" placeholder="给 TA 一个名字">
+      </div>
+      <div class="field">
+        <label>性格特征</label>
+        <textarea id="ar-personality" rows="4"></textarea>
+      </div>
+      <div class="field">
+        <label>说话风格</label>
+        <textarea id="ar-speech" rows="3"></textarea>
+      </div>
+      <div class="field">
+        <label>口头禅 / 习惯</label>
+        <textarea id="ar-habits" rows="2"></textarea>
+      </div>
+      <div class="field">
+        <label>关键记忆 / 故事</label>
+        <textarea id="ar-story" rows="4"></textarea>
+      </div>
+
+      <div class="row-2" style="margin-bottom:16px">
+        <div class="field" style="margin-bottom:0">
+          <label>性别</label>
+          <select id="ar-gender" style="width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:var(--radius-sm);font-size:14px;background:var(--card)">
+            <option value="女">女</option>
+            <option value="男">男</option>
+            <option value="其他">其他</option>
+          </select>
+        </div>
+        <div class="field" style="margin-bottom:0">
+          <label>年龄</label>
+          <input id="ar-age" type="number" placeholder="可选" style="width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:var(--radius-sm);font-size:14px;background:var(--card)">
+        </div>
+      </div>
+
+      <button class="btn-primary" onclick="createFromAnalysis()">创造角色并聊天 →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MANUAL FORM ===== -->
+<div class="page form-page" id="form-page">
+  <div class="page-header">
+    <button class="back" onclick="goLanding()">←</button>
+    <h2>创造角色</h2>
+  </div>
+  <div class="page-scroll">
+    <div class="field">
+      <label>名字 <span class="hint">— 你想叫 TA 什么？</span></label>
+      <input id="f-name" placeholder="例：小鹿 / 阿杰 / 她" maxlength="20">
+    </div>
+
+    <div class="row-2">
+      <div class="field">
+        <label>性别</label>
+        <select id="f-gender">
+          <option value="女">女</option>
+          <option value="男">男</option>
+          <option value="其他">其他</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>年龄 <span class="hint">可选</span></label>
+        <input id="f-age" type="number" placeholder="..." min="16" max="80">
+      </div>
+    </div>
+
+    <div class="field">
+      <label>性格 <span class="hint">— TA 是什么样的人？</span></label>
+      <textarea id="f-personality" placeholder="例：表面开朗但其实心思细腻，对熟人话多，对外人有点冷。喜欢照顾人但嘴硬不承认……" maxlength="500"></textarea>
+    </div>
+
+    <div class="field">
+      <label>说话风格 <span class="hint">— TA 平时怎么说话的？</span></label>
+      <textarea id="f-speech" placeholder="例：说话简短直接，偶尔毒舌，但关键时候会很温柔。喜欢用\"……\"和表情。" maxlength="300"></textarea>
+    </div>
+
+    <div class="field">
+      <label>你们的故事 <span class="hint">— 告诉 AI 你们的背景</span></label>
+      <textarea id="f-story" placeholder="写一段你们的背景：怎么认识的、发生过什么、现在的关系是什么状态。越详细 AI 越像 TA。" maxlength="1000"></textarea>
+    </div>
+
+    <div class="field">
+      <label>口头禅 / 习惯 <span class="hint">可选</span></label>
+      <input id="f-habits" placeholder="例：喜欢说\"你懂吧\"，紧张的时候会搓手指" maxlength="200">
+    </div>
+
+    <button class="btn-primary" id="btn-create" onclick="createManual()">创造角色 →</button>
+  </div>
+</div>
+
+<!-- ===== CHAT ===== -->
+<div class="page" id="chat">
+  <div class="chat-header">
+    <button class="back" onclick="exitChat()">←</button>
+    <div class="avatar" id="chat-avatar">?</div>
+    <div class="info">
+      <div class="name" id="chat-name">——</div>
+      <div class="status" id="chat-status">在线 · 记得你们的事</div>
+    </div>
+    <button class="mem-btn" id="mem-btn" onclick="toggleMem()">📋</button>
+  </div>
+  <div id="messages"></div>
+  <div id="input-area">
+    <input id="msg-input" placeholder="输入消息..." autocomplete="off">
+    <button id="btn-send" onclick="sendMsg()">➤</button>
+  </div>
+</div>
+
+<!-- ===== Memory Panel ===== -->
+<div class="mem-overlay" id="mem-overlay" onclick="toggleMem()"></div>
+<div class="mem-panel" id="mem-panel">
+  <div class="header">
+    <h3>📋 TA 记得的事</h3>
+    <button class="close" onclick="toggleMem()">✕</button>
+  </div>
+  <div class="body" id="mem-body">
+    <div class="mem-empty">聊着聊着，TA 会开始记住你的事</div>
+  </div>
+</div>
+
+<script>
+// ===== State =====
+let currentCharId = null;
+let sessionId = null;
+let isWaiting = false;
+let uploadedFiles = [];
+let analysisData = null;
+
+// ===== Toast =====
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),3000)}
+
+// ===== API Key =====
+function getKey(){return localStorage.getItem('echo_key')||''}
+function showKeyModal(){document.getElementById('key-modal').style.display='flex';document.getElementById('f-apikey').value=getKey()}
+function hideKeyModal(){document.getElementById('key-modal').style.display='none'}
+function saveKey(){
+  const k=document.getElementById('f-apikey').value.trim();
+  if(k){localStorage.setItem('echo_key',k);hideKeyModal();toast('API Key 已保存')}
+  else toast('请输入 API Key')
+}
+
+// ===== Page navigation =====
+function showPage(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById(id).classList.add('active')}
+function goLanding(){showPage('landing')}
+function goUpload(){if(!getKey()){showKeyModal();return};showPage('upload-page')}
+function goForm(){if(!getKey()){showKeyModal();return};showPage('form-page')}
+
+// ===== Key modal on first visit =====
+document.addEventListener('DOMContentLoaded',()=>{if(!getKey())setTimeout(showKeyModal,600)})
+
+// ===== Screenshot Upload =====
+function handleFiles(files){
+  for(const f of files){
+    if(uploadedFiles.length>=9){toast('最多 9 张');break}
+    uploadedFiles.push(f);
+  }
+  renderPreviews();
+  document.getElementById('btn-analyze').disabled=uploadedFiles.length===0;
+}
+
+function removeFile(i){
+  uploadedFiles.splice(i,1);
+  renderPreviews();
+  document.getElementById('btn-analyze').disabled=uploadedFiles.length===0;
+}
+
+function renderPreviews(){
+  const grid=document.getElementById('preview-grid');
+  grid.innerHTML='';
+  uploadedFiles.forEach((f,i)=>{
+    const div=document.createElement('div');div.className='thumb';
+    const img=document.createElement('img');img.src=URL.createObjectURL(f);
+    const del=document.createElement('button');del.className='del';del.textContent='✕';
+    del.onclick=()=>removeFile(i);
+    div.appendChild(img);div.appendChild(del);grid.appendChild(div);
+  });
+}
+
+async function analyzeScreenshots(){
+  if(uploadedFiles.length===0){toast('请先上传截图');return}
+  const key=getKey();if(!key){showKeyModal();return}
+
+  document.getElementById('btn-analyze').style.display='none';
+  const loading=document.getElementById('analyze-loading');loading.style.display='block';
+
+  const setStatus=(s,sub)=>{document.getElementById('analyze-status').textContent=s;if(sub)document.getElementById('analyze-sub').textContent=sub};
+
+  try{
+    setStatus('正在识别截图中的文字...','第 1/3 步：OCR 文字识别');
+    const fd=new FormData();
+    uploadedFiles.forEach(f=>fd.append('screenshots',f));
+
+    const res=await fetch('/api/analyze-screenshots',{
+      method:'POST',
+      headers:{'Authorization':'Bearer '+key},
+      body:fd,
+    });
+
+    if(!res.ok){const e=await res.json().catch(()=>({}));throw new Error(e.error||'分析失败')}
+
+    setStatus('AI 正在分析性格特征...','第 2/3 步：人格分析');
+    const data=await res.json();
+
+    setStatus('正在生成角色...','第 3/3 步：整理结果');
+    await parseAnalysis(data.analysis);
+
+    loading.style.display='none';
+    document.getElementById('analysis-result').style.display='block';
+    document.getElementById('analysis-result').scrollIntoView({behavior:'smooth'});
+
+  }catch(e){
+    loading.style.display='none';
+    document.getElementById('btn-analyze').style.display='block';
+    toast('分析失败: '+e.message);
+  }
+}
+
+async function parseAnalysis(text){
+  // 用 AI 自己把分析结果解析成结构化字段
+  const key=getKey();
+  try{
+    const res=await fetch('https://api.deepseek.com/v1/chat/completions',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
+      body:JSON.stringify({
+        model:'deepseek-chat',
+        messages:[
+          {role:'system',content:'你是一个数据提取器。从用户提供的分析报告中提取字段，只输出 JSON（不要 markdown 包裹），格式：{"name":"","personality":"","speech_style":"","habits":"","story":""}'},
+          {role:'user',content:text}
+        ],
+        max_tokens:1024,temperature:0.1,
+      })
+    });
+    const data=await res.json();
+    const json=JSON.parse(data.choices[0].message.content.replace(/```json|```/g,'').trim());
+
+    document.getElementById('ar-name').value=json.name||'';
+    document.getElementById('ar-personality').value=json.personality||text;
+    document.getElementById('ar-speech').value=json.speech_style||'';
+    document.getElementById('ar-habits').value=json.habits||'';
+    document.getElementById('ar-story').value=json.story||'';
+  }catch(e){
+    // fallback: 把原始分析结果塞到性格字段
+    document.getElementById('ar-personality').value=text;
+  }
+}
+
+async function createFromAnalysis(){
+  const name=document.getElementById('ar-name').value.trim();
+  if(!name){toast('请给 TA 一个名字');return}
+
+  currentCharId=await createChar({
+    name,
+    gender:document.getElementById('ar-gender').value,
+    age:document.getElementById('ar-age').value||undefined,
+    personality:document.getElementById('ar-personality').value.trim()||'温柔体贴',
+    speech_style:document.getElementById('ar-speech').value.trim(),
+    habits:document.getElementById('ar-habits').value.trim()||undefined,
+    background:document.getElementById('ar-story').value.trim(),
+    relationship_context:document.getElementById('ar-story').value.trim(),
+    _source:'screenshot',
+  });
+  if(currentCharId) enterChat(name);
+}
+
+async function createManual(){
+  const name=document.getElementById('f-name').value.trim();
+  const personality=document.getElementById('f-personality').value.trim();
+  if(!name){toast('给 TA 起个名字吧');return}
+  if(!personality){toast('描述一下 TA 的性格');return}
+
+  currentCharId=await createChar({
+    name,
+    gender:document.getElementById('f-gender').value,
+    age:document.getElementById('f-age').value||undefined,
+    personality,
+    speech_style:document.getElementById('f-speech').value.trim(),
+    habits:document.getElementById('f-habits').value.trim()||undefined,
+    background:document.getElementById('f-story').value.trim(),
+    relationship_context:document.getElementById('f-story').value.trim(),
+  });
+  if(currentCharId) enterChat(name);
+}
+
+async function createChar(data){
+  const btn=document.querySelector('.btn-primary');
+  if(btn){btn.disabled=true;btn.textContent='创造中...'}
+  try{
+    const res=await fetch('/api/characters',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(data),
+    });
+    const d=await res.json();
+    return d.id;
+  }catch(e){toast('创建失败，服务器连上了吗？');return null}
+  finally{if(btn){btn.disabled=false;btn.textContent='创造角色 →'}}
+}
+
+// ===== Chat =====
+function enterChat(name){
+  showPage('chat');
+  document.getElementById('chat-name').textContent=name;
+  document.getElementById('chat-avatar').textContent=name.charAt(0);
+  document.getElementById('messages').innerHTML='';
+  document.getElementById('mem-body').innerHTML='<div class="mem-empty">聊着聊着，TA 会开始记住你的事</div>';
+  document.getElementById('mem-btn').classList.remove('has-mem');
+  sessionId=null;isWaiting=false;
+  document.getElementById('msg-input').disabled=false;
+  document.getElementById('msg-input').focus();
+
+  // 加载记忆
+  loadMemories();
+}
+
+function exitChat(){
+  goLanding();
+  currentCharId=null;sessionId=null;
+}
+
+async function sendMsg(){
+  const input=document.getElementById('msg-input');
+  const text=input.value.trim();
+  if(!text||isWaiting||!currentCharId)return;
+
+  input.value='';
+  appendMsg(text,'user');
+  isWaiting=true;
+  document.getElementById('btn-send').disabled=true;
+
+  // typing indicator
+  const typing=document.createElement('div');typing.className='msg bot';typing.id='typing';
+  typing.innerHTML='<div class="typing-dots"><span></span><span></span><span></span></div>';
+  document.getElementById('messages').appendChild(typing);
+  scrollBottom();
+
+  try{
+    const res=await fetch('/api/chat',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+getKey()},
+      body:JSON.stringify({characterId:currentCharId,message:text,sessionId}),
+    });
+    if(!res.ok){const e=await res.json().catch(()=>({}));throw new Error(e.error||'请求失败')}
+
+    typing.remove();
+    const botMsg=document.createElement('div');botMsg.className='msg bot';
+    document.getElementById('messages').appendChild(botMsg);
+    let fullText='';
+
+    const reader=res.body.getReader();
+    const dec=new TextDecoder();
+
+    while(true){
+      const{done,value}=await reader.read();
+      if(done)break;
+      const chunk=dec.decode(value,{stream:true});
+      for(const line of chunk.split('\n').filter(l=>l.startsWith('data: '))){
+        try{
+          const json=JSON.parse(line.slice(6));
+          if(json.content){fullText+=json.content;botMsg.textContent=fullText;scrollBottom()}
+          if(json.sessionId)sessionId=json.sessionId;
+          if(json.error)throw new Error(json.error);
+        }catch(e){if(e.message!=='Unexpected end of JSON input')throw e}
+      }
+    }
+    if(!fullText)botMsg.textContent='...';
+
+    // 加载记忆（可能更新了）
+    loadMemories();
+  }catch(e){
+    const t=document.getElementById('typing');if(t)t.remove();
+    toast('发送失败: '+e.message);
+  }finally{
+    isWaiting=false;
+    document.getElementById('btn-send').disabled=false;
+    document.getElementById('msg-input').focus();
+  }
+}
+
+function appendMsg(text,role){
+  const div=document.createElement('div');div.className='msg '+role;div.textContent=text;
+  document.getElementById('messages').appendChild(div);scrollBottom();
+}
+function scrollBottom(){const m=document.getElementById('messages');m.scrollTop=m.scrollHeight}
+
+// Enter to send
+document.addEventListener('DOMContentLoaded',()=>{
+  document.getElementById('msg-input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMsg()}});
+});
+
+// ===== Memory =====
+async function loadMemories(){
+  if(!currentCharId)return;
+  try{
+    const res=await fetch('/api/memories/'+currentCharId);
+    if(!res.ok)return;
+    const mems=await res.json();
+    const body=document.getElementById('mem-body');
+    const btn=document.getElementById('mem-btn');
+    if(mems.length===0){
+      body.innerHTML='<div class="mem-empty">聊着聊着，TA 会开始记住你的事</div>';
+      btn.classList.remove('has-mem');
+      return;
+    }
+    btn.classList.add('has-mem');
+    body.innerHTML='<p style="font-size:12px;color:var(--text3);margin-bottom:12px">TA 记得关于你的一切 💭</p>'+
+      mems.slice().reverse().map(m=>`<div class="mem-item">${m.content}</div>`).join('');
+  }catch(e){}
+}
+
+function toggleMem(){
+  const panel=document.getElementById('mem-panel');
+  const overlay=document.getElementById('mem-overlay');
+  const open=panel.classList.toggle('open');
+  overlay.style.display=open?'block':'none';
+}
+</script>
+</body>
+</html>
